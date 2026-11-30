@@ -1,0 +1,20 @@
+# Tiny sweep that proves the pipeline works end to end (finishes well under a minute).
+name = "m1_smoke"
+
+[map]
+type = "warehouse"   # "warehouse" | "open" | "movingai"
+width = 33
+height = 21
+
+[sweep]
+densities = [0.02, 0.05, 0.1]          # robots / free cells (or use robot_counts = [...])
+planners = ["stay", "unsafe_shortest_path"]
+seeds = [0, 1, 2]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 100
+
+[disturbance]
+name = "none"
