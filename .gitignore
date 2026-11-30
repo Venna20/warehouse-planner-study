@@ -1,0 +1,14 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.env
+# generated outputs (keep the folder itself)
+results/*
+!results/.gitkeep
+*.gif
