@@ -1,6 +1,6 @@
 # Project context
 
-**Status:** M1 (gray testbed) done. M2 in progress: first draft of prioritized planning built; next is the density sweep and tuning, then PIBT (M3).
+**Status:** All milestones M1 to M7 built and measured. Findings and recommendation: `docs/DECISION_MEMO.md`. Open items: maps with dead ends, LaCAM, C++ port, real order patterns, validating disturbances with the robotics engineer.
 
 ## 1. What and why
 
@@ -16,9 +16,9 @@
 
 | # | Problem | Sharpened wording | Status |
 |---|---|---|---|
-| 1 | Scale | Keep a lifelong multi-robot planner working from 10 to 1,000 robots without collisions, deadlocks, timeouts, or throughput collapse. (Robots do not share one plan; one planner computes safe moves for all.) | Open |
-| 2 | Replanning | Minimize how much replanning is needed and decide what to replan when something fails. May largely dissolve under planners like PIBT that plan one step at a time; that is itself a testable question. | Open |
-| 3 | Disturbances | Identify the main factors that disturb a planner in a real warehouse and measure how to optimize against them. Real warehouse factors are not public; ask a robotics engineer which matter most. | Open, needs engineer input |
+| 1 | Scale | Keep a lifelong multi-robot planner working from 10 to 1,000 robots without collisions, deadlocks, timeouts, or throughput collapse. (Robots do not share one plan; one planner computes safe moves for all.) | Answered for our maps: PIBT works to 1,000 robots (0 failures, about 15 ms/step in Python). Tuned prioritized planning wins by 8 to 15% at 5 to 20% density but collides at 40%+ and its compute grows about quadratically. |
+| 2 | Replanning | Minimize how much replanning is needed and decide what to replan when something fails. May largely dissolve under planners like PIBT that plan one step at a time; that is itself a testable question. | Answered for our planners: PIBT needs no rule (recomputes everyone cheaply). For prioritized planning, replan everyone together; the cheaper incremental design was unsafe (12x fewer replans, 78% less throughput, failed every run). |
+| 3 | Disturbances | Identify the main factors that disturb a planner in a real warehouse and measure how to optimize against them. Real warehouse factors are not public; ask a robotics engineer which matter most. | Answered for the four simulated factors: permanent breakdowns hurt most, then hot spots, delays, closed cells. A fix for PIBT (treat long-stalled robots as obstacles) raised throughput kept under heavy breakdowns from 15% to 56%. Still needs engineer input on real factors and intensities. |
 
 "Fail" is defined as: a collision or illegal move (must never happen), a deadlock (no progress for N steps), a timeout (planner exceeds its time budget), or throughput collapse.
 
@@ -142,3 +142,5 @@ This is an optimization study built on a testbed. The instrument must be trustwo
 ## 16. Problem record changelog
 
 - v1: three problems recorded; all open.
+- v2: first evidence for Problem 1 on the 33x21 warehouse (up to 136 robots): untuned PIBT clearly beats untuned prioritized planning. Status stays Open: 1,000 robots, tuning and other maps are untested.
+- v3: all three problems answered for the simulated setup (see the memo). Caveats: one map family, uniform goals, Python timings, few seeds for scale and disturbances.

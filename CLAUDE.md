@@ -18,7 +18,7 @@ A portfolio project: an optimization study of multi-robot planning in a warehous
 
 ## Working conventions
 - Explain TOP-DOWN: what we are doing, why, how, and the options considered. Define jargon on first use and assume the reader is new to robotics.
-- Do not implement purple or orange parts unless asked. When asked, explain the idea first (concept, why, alternatives), then build it in small steps. Keep the code explainable line by line.
+- Purple and orange parts are now built (prioritized planning, PIBT, replan rules, four disturbances). For anything new, explain the idea first (concept, why, alternatives), then build it in small steps. Keep the code explainable line by line, so the memo and docs/DECISIONS.md explain each choice in plain words.
 - Never trust a chart until the correctness tests pass. Change one thing at a time in experiments. Use the same seeds and instances across planners.
 - State uncertainty honestly. Check facts on the web; never invent papers, numbers, or claims about what any company uses.
 - Log every non-obvious design decision in `docs/DECISIONS.md`. Update problem statuses in `docs/PROJECT_CONTEXT.md` when evidence arrives.
@@ -30,6 +30,8 @@ Python 3.11+, src layout, package `study`, type hints, ruff, pytest. Coordinates
 - Tests: `pytest`
 - Lint: `ruff check .`
 - Smoke experiment: `python -m study.runner experiments/m1_smoke.toml`
+- Parallel sweep: add `--workers N`. Charts: `python -m study.plots <kind> csv png`. GIFs: `python -m study.viz --compare ...`.
+- Planner/disturbance variants are spec strings, e.g. `prioritized:window=8` or `delay:p=0.05`; tuned names: `prioritized_tuned`, `pibt_tuned`. Tune on seeds 0-9, evaluate on seeds 100+.
 
-## Milestones
+## Milestones (all built; see docs/DECISION_MEMO.md for results)
 M0 learn and set up, M1 testbed (gray), M2 prioritized-planning baseline plus density sweep, M3 PIBT plus same sweep, M4 optional windowed planning or one-way aisles, M5 disturbances, M6 replan strategies, M7 write-up (decision memo). Current status: see the top of `docs/PROJECT_CONTEXT.md`.

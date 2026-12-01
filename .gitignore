@@ -12,3 +12,5 @@ dist/
 results/*
 !results/.gitkeep
 *.gif
+# curated figures and demo GIFs for the docs are kept
+!docs/figures/*.gif

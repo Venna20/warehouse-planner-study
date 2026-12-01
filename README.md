@@ -1,6 +1,6 @@
 # Multi-robot planning at scale: a planner study
 
-> Private portfolio repo, work in progress. Milestone M1 (the testbed) is done; the planners and disturbances are still to come.
+> Private portfolio repo. The testbed, two planners (prioritized planning and PIBT), four disturbances, replan rules, tuning, comparisons and a decision memo are built. Findings are in [docs/DECISION_MEMO.md](docs/DECISION_MEMO.md).
 
 **What this is.** An optimization study of multi-robot planning in a warehouse simulator. How does a fleet of 10 to 1,000 robots get safe, efficient moves, and what breaks as the fleet grows and the world gets messier? The deliverable is a justified recommendation backed by experiments ("I chose X over Y because at density D it gave P% more throughput within T ms, and it breaks when Z"), not a big tool. The code is the instrument.
 
@@ -8,9 +8,9 @@
 
 | Color | Meaning | Where |
 |---|---|---|
-| Gray (done) | Fixed testbed: scenario, task source, simulator, metrics | `src/study/` (grid, maps, pathing, scenario, tasks, collisions, simulator, metrics, runner, plots, viz) |
-| Purple (stubs) | Options being compared: planners, replan rules | `planners/`, `replan.py` |
-| Orange (stubs) | Stress added to the world: disturbances | `disturbances/` |
+| Gray | Fixed testbed: scenario, task source, simulator, metrics, runner, charts, GIFs | `src/study/` (grid, maps, pathing, scenario, tasks, collisions, simulator, metrics, runner, plots, viz, report) |
+| Purple | Options compared: planners (`prioritized`, `pibt`, naive baselines), replan rules | `planners/`, `replan.py` |
+| Orange | Stress added to the world: delay, breakdown, blocked cells, hot spots | `disturbances/` |
 
 One experiment = scenario + planner + replan rule + disturbance, producing metrics.
 
@@ -28,10 +28,16 @@ pip install -r requirements.txt && pip install -e .
 pytest                                                # correctness tests
 ruff check .                                          # lint
 python -m study.runner experiments/m1_smoke.toml      # smoke experiment -> results/*.csv
-python -m study.runner experiments/m1_smoke.toml --plot   # ...and a throughput chart (.png)
-python -m study.plots results/<file>.csv chart.png    # chart from an existing CSV
-python -m study.viz --planner unsafe_shortest_path --robots 20 --steps 100   # demo GIF -> results/demo.gif
+python -m study.runner experiments/m5_final_density.toml --workers 8 --plot   # parallel sweep + chart
+python -m study.plots scaling results/<file>.csv chart.png    # density | scaling | disturbance | replan | tuning
+python -m study.report results/<file>.csv --index planner --columns density --value throughput   # markdown table
+python -m study.viz --planner pibt_tuned --robots 20 --steps 100                                # one-run GIF
+python -m study.viz --compare prioritized_tuned pibt_tuned --robots 55 --steps 120     --disturbance "delay:p=0.05" --out results/compare.gif                                      # side-by-side GIF
 ```
+
+Planners and disturbances in experiment files are written as `name:option=value,...`, for example
+`prioritized:window=8,priority=starved` or `delay:p=0.05`. Tuned settings have short names:
+`prioritized_tuned`, `pibt_tuned`.
 
 Generated files in `results/` are not committed.
 
@@ -41,20 +47,21 @@ Generated files in `results/` are not committed.
 CLAUDE.md                 short project memory for Claude Code
 docs/PROJECT_CONTEXT.md   full background, glossary, plan
 docs/DECISIONS.md         running log of design decisions
-experiments/              TOML sweep definitions
+docs/DECISION_MEMO.md     the findings and the recommendation (start here)
+experiments/              TOML sweep definitions (m1 smoke, m4 tuning rounds, m5 final + scale, m6 disturbances, m7 replan rules)
 src/study/                the package (see color map)
 tests/                    pytest suite (tests/helpers.py = test-only planners)
 ```
 
 ## Milestones
 
-| Step | Build | Done when |
+| Step | Build | Status |
 |---|---|---|
-| M0 | Setup, learn vocabulary | Tests pass, can explain the system map |
-| M1 | Gray testbed | Correctness tests pass, GIF looks right (**done**) |
-| M2 | Prioritized planner, density sweep | Throughput chart with a knee |
-| M3 | PIBT, same sweep | Both planners on one chart |
-| M4 (optional) | Windowed planning or one-way aisles | Another line on the chart |
-| M5 | Disturbances, no replan rule | Damage curve per disturbance |
-| M6 | Compare replan strategies | Table of replans, compute cost, throughput lost |
-| M7 | Write-up | Decision memo |
+| M0 | Setup, learn vocabulary | done |
+| M1 | Gray testbed | done |
+| M2 | Prioritized planner, density sweep | done (tuned) |
+| M3 | PIBT, same sweep | done (tuned) |
+| M4 | Large map, 10 to 1,000 robots | done (see memo) |
+| M5 | Disturbances (Problem 3) | done |
+| M6 | Replan rules (Problem 2) | done |
+| M7 | Write-up | `docs/DECISION_MEMO.md` |

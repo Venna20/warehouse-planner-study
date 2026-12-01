@@ -39,3 +39,45 @@ Add one entry per non-obvious decision: date, decision, alternatives considered,
 - **Measured first-draft behaviour** (warehouse 33x21, window 16): clean at about 2 percent density; occasional failures and some collisions at 5 to 10 percent; at about 20 percent throughput collapses with deadlocks. Expected weakness: prioritized planning is incomplete, and one test documents a case no priority order can solve.
 - **Not yet handled:** `obs.stalled` (M5). Obstacles (`obs.blocked`) are handled.
 - **Tuning knobs for the optimisation phase:** `window`, priority rule, `max_retries`.
+
+## M3 PIBT, first draft (2026-11-30)
+
+- **Followed Algorithm 1 of the PIBT paper** (Okumura et al., IJCAI-19), read from the paper's TeX source. Per step: update priorities, sort robots high to low, each robot tries own cell and neighbors closest-to-goal first, asks a blocker to move (priority inheritance), backtracks if the blocker cannot, else stays.
+- **Priority reset = "goal changed".** The paper resets priority when an agent is at its goal. Our simulator hands over the next goal at once, so we reset when the goal changes. Tie-breakers (epsilon) are a seeded random permutation; the paper leaves the base choice open. Knob for later.
+- **Stalled and blocked** are handled in the planner (stalled robots pre-claim their cell; blocked cells are never candidates). Not in the paper; needed for M5.
+- **Recursion** can be as deep as the fleet size, so the recursion limit is raised to `2n + 1000`. A test runs a 1,200-robot chain.
+- **First comparison** (`experiments/m3_first_comparison.toml`, warehouse 33x21, 5 seeds, 300 steps, 50 warm-up, 200 ms limit, untuned drafts):
+  - PIBT: zero collisions, deadlocks or stalls in all 35 runs. Throughput rises to about 1.5 tasks/step near 30 percent density, then is flat to slightly lower (0.40 to 0.50). Planning under 0.5 ms per step on average even at 136 robots.
+  - Prioritized: best at 2 to 5 percent density, below PIBT everywhere; 5 of 5 seeds fail from 20 percent up; mean planning time grows to about 15 ms at 50 percent.
+  - **Cautions:** both are untuned first drafts; one map; 5 seeds; at most 136 robots (the map has 273 free cells), so the 1,000-robot goal is not tested yet. The prioritized draft is deliberately simple (fixed id priority), so the gap is likely partly fixable.
+  - **PIBT's dead-end weakness did not appear on this map** (aisles form loops). It is demonstrated only by a dead-end test corridor. Other maps may expose it.
+- **Audit test** confirms every counted completion is a robot standing on the goal it was given, so the high PIBT throughput is not a counting artifact.
+
+## Tuning both planners (2026-12-01)
+
+**Method.** One scenario family (33x21 warehouse, densities 5, 15, 20, 30 percent), tuning seeds 0 to 9 only. The final comparison uses seeds 100 to 119 so tuned settings are judged on data they never saw. Each round changes few things; every round's config is in `experiments/m4_tune_round*.toml`.
+
+**Prioritized planning: what the rounds taught us** (mean throughput, tasks per step)
+1. *Round 1, one knob at a time.* The window mattered most: window 32 doubled throughput at 5 percent density (0.585 vs 0.275), windows 4 and 8 were terrible (0.04 to 0.08). Priority rule and retries did little. Every variant still failed at 15 percent and above.
+2. *Round 2, finite `hold`.* Treating a robot as parked forever where its path ends makes robots whose window ended mid-aisle block everyone. Reserving the cell for only a few steps (`hold`) lifted throughput to about 0.61 at 5 percent but collisions exploded (the old guarantee was gone).
+3. *Rounds 3 and 4, graceful shortening and hold-feasible path ends.* Both are sensible and kept (options `shorten`, `hold`), but did not remove the collisions. Diagnosis: replanning only some robots against OLD committed paths of others can box a robot in with no legal move, and one failure cascades.
+4. *Round 5, `scope=all`.* Replan the whole fleet together whenever anyone needs a plan. Zero failures at 5 and 15 percent with `priority=starved`, and throughput above PIBT there. Compute rose about 10x to 100x.
+5. *Round 6, finalists on 10 seeds.* `max_retries=30` (bump a failing robot to the front up to 30 times) removed the last failures at 20 and 30 percent. Window 12 was worse, window 24 no better than 16 and much slower.
+- **Chosen: `prioritized_tuned` = `scope=all, priority=starved, max_retries=30`, window 16, hold forever.**
+- Honest note: `scope=all` trades compute for reliability, which is exactly the Problem 1 trade-off. The budget option (`budget_ms`) keeps it usable at large fleets.
+
+**PIBT: nothing much to tune.** Seven variants of start priority (`tiebreak=random|id|distance`) and tie handling (`ties=empty_first|random`) landed within about 3 percent of each other, inside seed noise. `ties=random` was slightly higher at 30 percent density but needs about 1.6x the compute. **Chosen: `pibt_tuned` = `tiebreak=distance`** (the paper's PIBT+ start order; best or equal and no extra cost). Tuning headroom for PIBT in this setting is essentially zero, and that is itself a finding.
+
+**Other decisions**
+- *Untimed preprocessing:* before the first step the simulator pre-computes distance maps for every robot's first goal (like the heuristic tables real planners are given). Later new-goal maps are computed during the run and counted in planning time, for both planners equally.
+- *Planner variants as text specs* (`name:key=value`), with aliases for the tuned ones, so each experiment file shows exactly what was run.
+- *Parallel runs* use processes; planning-time columns are wall-clock, so timing-sensitive studies use fewer workers than CPU cores.
+
+## Replan rules, disturbances, scale and the breakdown fix (2026-12-01)
+
+- **Replan rules are advice about EXTRA robots.** Robots whose own plan is broken always replan. A rule (`local_wait`, `affected`, `all`, `periodic`) says who else does. A robot about to bump into a stalled robot but not chosen simply waits one step.
+- **Finding:** with the tuned `scope=all`, everyone already replans together, so the four rules are identical. The rule only matters for the incremental design (`scope=stale`), which turned out unsafe (see memo). Documented in `experiments/m7_*`.
+- **Disturbances** are seeded, registered by name, and their first numeric option is the "intensity" the charts read. Intensity 0 gives exactly the calm run (tested). Hot spots plug into the goal distribution; `hotspot:q=0` reproduces the baseline goal stream exactly.
+- **1,000-robot test** uses a 129x81 map, 150 steps, 30 warm-up, 3 seeds, and a 1 second per-step budget for prioritized planning (`budget_ms`: robots not planned in time wait). Short runs mean per-robot counts like "starved robots" are not meaningful there; throughput is.
+- **PIBT `stall_memory`:** plain PIBT waits behind a broken robot forever because staying always looks closer than a detour. Treating a robot stalled for 5 steps in a row as an obstacle in the distance maps fixed most of the damage. Alias `pibt_robust`. Designed after seeing failures on seeds 100 to 104, confirmed on fresh seeds 200 to 209 (wins 10 of 10 at every breakdown level). The threshold 5 was not tuned.
+- **Chart conventions:** colour = algorithm, line style = variant, validated palette, one axis per chart. Curated charts and four GIFs are committed under `docs/figures/` (generated results under `results/` are not).
