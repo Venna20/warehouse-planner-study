@@ -57,7 +57,22 @@ Prioritized planning won in 20 of 20 seeds at 5% to 20% density. PIBT won in 20 
 - **PIBT handles 1,000 robots** with zero failures, and throughput levels off around 750 to 1,000 robots (the floor is getting crowded at about 20% to 27% density).
 - **Prioritized planning's compute grows roughly with the square of the fleet.** Without any budget its mean time was 8 ms at 100 robots, 34 ms at 250 and 310 ms at 500 (max 876 ms). Under a 1 second budget it falls apart past about 500 robots because most robots are left waiting.
 
-## 4. Problem 3: disturbances
+## 4. Problem 2: replanning
+
+**Question:** how can we reduce replanning, and what should be replanned when something fails?
+
+- **PIBT has no replanning problem.** It recomputes every robot's next move every step; this costs about 0.6 to 0.9 ms per step for 100 robots (about 23 ms when cells are closing, because every closed cell forces the distance maps to be recomputed).
+- **Prioritized planning has two designs.**
+  - *Incremental:* only a robot whose own path ran out replans; others keep their committed paths. About 8 single-robot searches per step instead of about 100 (12 times fewer).
+  - *Everyone together:* whenever anyone needs a plan, all robots replan in priority order. About 100 searches per step.
+- **Result:** the incremental design is **unsafe** in our implementation. Even in a calm world it failed every run and kept only 22% of throughput (0.49 vs 2.24 tasks/step), because committed old paths can box a robot in with no legal move, and one failure cascades. Replanning everyone together had zero failures.
+
+![Replan rules](figures/04_replan_rules_incremental.png)
+
+- **Which rule?** Under disturbances, "replan everyone when anything happens" restored most of the throughput (for example 1.93 vs 0.44 to 0.54 tasks/step under 5% delays) while "replan only the affected robots" and "wait locally" did not. Periodic full replanning (every 10 steps) recovered throughput in calm conditions at a sixth of the replanning (17.7 vs 102 searches per step) but still collided.
+- **Answer:** *replan everyone, together.* With that design the rule stops mattering (all four behave the same), and the saving has to come from elsewhere (a shorter time budget, or using PIBT).
+
+## 5. Problem 3: disturbances
 
 ![Disturbance damage](figures/03_disturbance_damage.png)
 
@@ -89,21 +104,6 @@ Prioritized planning won in 20 of 20 seeds at 5% to 20% density. PIBT won in 20 
 | 0.002 | 15% | 56% | 10 of 10 (plain failed 8 of 10 runs; the fix 0 of 10) |
 
 It did no harm in calm conditions, under delays, or with closed cells (same throughput). Prioritized planning already routes around stopped robots, which is why it kept more than plain PIBT here.
-
-## 5. Problem 2: replanning
-
-**Question:** how can we reduce replanning, and what should be replanned when something fails?
-
-- **PIBT has no replanning problem.** It recomputes every robot's next move every step; this costs about 0.6 to 0.9 ms per step for 100 robots (about 23 ms when cells are closing, because every closed cell forces the distance maps to be recomputed).
-- **Prioritized planning has two designs.**
-  - *Incremental:* only a robot whose own path ran out replans; others keep their committed paths. About 8 single-robot searches per step instead of about 100 (12 times fewer).
-  - *Everyone together:* whenever anyone needs a plan, all robots replan in priority order. About 100 searches per step.
-- **Result:** the incremental design is **unsafe** in our implementation. Even in a calm world it failed every run and kept only 22% of throughput (0.49 vs 2.24 tasks/step), because committed old paths can box a robot in with no legal move, and one failure cascades. Replanning everyone together had zero failures.
-
-![Replan rules](figures/04_replan_rules_incremental.png)
-
-- **Which rule?** Under disturbances, "replan everyone when anything happens" restored most of the throughput (for example 1.93 vs 0.44 to 0.54 tasks/step under 5% delays) while "replan only the affected robots" and "wait locally" did not. Periodic full replanning (every 10 steps) recovered throughput in calm conditions at a sixth of the replanning (17.7 vs 102 searches per step) but still collided.
-- **Answer:** *replan everyone, together.* With that design the rule stops mattering (all four behave the same), and the saving has to come from elsewhere (a shorter time budget, or using PIBT).
 
 ## 6. Limits of this study
 

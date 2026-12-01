@@ -101,6 +101,12 @@ Tuning used seeds 0 to 9. Results were judged on seeds 100 and up, which tuning 
 | 500 | 3.99 | 11.6 | 4.75 | 372 | 67% |
 | 1,000 | 4.01 | 14.8 | 0.02 | 1,005 | 100% |
 
+### Problem 2: replanning
+
+![Replan rules](docs/figures/04_replan_rules_incremental.png)
+
+PIBT needs no replan rule: it has no stored routes, so it recomputes every robot's next move every step by design (cheaply, under 1 ms per step for 100 robots). Replanning is built in, not skipped. For prioritized planning, the cheap incremental design (about 8 searches per step instead of about 100) failed every run, even without disturbances, and kept only 22% of the throughput, because old committed paths can box a robot in. **Replan everyone together;** once you do, the choice of rule stops mattering.
+
 ### Problem 3: disturbances
 
 ![Disturbance damage](docs/figures/03_disturbance_damage.png)
@@ -122,12 +128,6 @@ Tuning used seeds 0 to 9. Results were judged on seeds 100 and up, which tuning 
 |---|---|---|---|
 | 0.0005 breakdown rate | 40% | 79% | 10 of 10 seeds |
 | 0.002 breakdown rate | 15% | 56% | 10 of 10 seeds |
-
-### Problem 2: replanning
-
-![Replan rules](docs/figures/04_replan_rules_incremental.png)
-
-PIBT needs no rule: it recomputes every robot's next move every step. For prioritized planning, the cheap incremental design (about 8 searches per step instead of about 100) failed every run, even without disturbances, and kept only 22% of the throughput, because old committed paths can box a robot in. **Replan everyone together;** once you do, the choice of rule stops mattering.
 
 ### More GIFs
 [Crowded floor, 50% density](docs/figures/gif2_crowded_50pct_density.gif) | [Closed cells](docs/figures/gif3_blocked_cells.gif) | [Robot breakdowns (red rings)](docs/figures/gif4_breakdowns.gif)
