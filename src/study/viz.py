@@ -132,6 +132,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--height", type=int, default=21)
     parser.add_argument("--disturbance", default="none")
     parser.add_argument("--fps", type=int, default=10)
+    parser.add_argument("--every", type=int, default=1, help="draw every Nth step (smaller file)")
     parser.add_argument("--out", default="results/demo.gif")
     args = parser.parse_args(argv)
 
@@ -146,7 +147,7 @@ def main(argv: list[str] | None = None) -> None:
         results[spec] = sim.run()
         print(f"--- {spec}\n{results[spec].metrics.summary()}")
     Path(args.out).parent.mkdir(parents=True, exist_ok=True)
-    save_comparison_gif(results, args.out, fps=args.fps)
+    save_comparison_gif(results, args.out, fps=args.fps, every=args.every)
     print(f"wrote {args.out}")
 
 

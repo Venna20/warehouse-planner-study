@@ -21,13 +21,22 @@ matplotlib.use("Agg")  # draw to files only, so it works with no screen
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+from matplotlib.ticker import FormatStrFormatter, MaxNLocator  # noqa: E402
 
 from study.specs import parse_spec  # noqa: E402
 
 BLUE, ORANGE, AQUA, YELLOW = "#257de0", "#f47230", "#00b894", "#f2a600"  # validated palette
 GREY = "#8c8c8c"
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
-RULE_COLORS = {"local_wait": BLUE, "affected": ORANGE, "all": AQUA, "periodic": YELLOW}
+VIOLET = "#6a4ce2"
+TUNED_LABEL = "tuned: replan all together"
+RULE_COLORS = {
+    "local_wait": BLUE,
+    "affected": ORANGE,
+    "all": AQUA,
+    "periodic": YELLOW,
+    TUNED_LABEL: VIOLET,
+}
 FAMILY_LABEL = {
     "delay": "delay chance p (robot fails to move that step)",
     "breakdown": "breakdown rate (chance per robot per step)",
@@ -40,7 +49,7 @@ _ORDER = ["unsafe_shortest_path", "prioritized", "prioritized_tuned", "pibt", "p
 def _style(planner: str) -> dict:
     """Colour by algorithm, line style by variant."""
     name = parse_spec(planner)[0]
-    tuned = name.endswith("_tuned") or ":" in planner
+    tuned = name.endswith(("_tuned", "_robust")) or ":" in planner
     if name.startswith("prioritized"):
         return {"color": ORANGE, "ls": "-" if tuned else "--", "marker": "s"}
     if name.startswith("pibt"):
@@ -164,6 +173,9 @@ def plot_disturbance_damage(csv_path: str | Path, out_png: str | Path) -> None:
         _setup(bottom, FAMILY_LABEL[family], "Runs that failed (% of seeds)", "")
         top.set_ylim(bottom=0)
         bottom.set_ylim(-4, 104)
+        for ax in (top, bottom):  # few, plain tick labels (breakdown rates are tiny numbers)
+            ax.xaxis.set_major_locator(MaxNLocator(5))
+            ax.xaxis.set_major_formatter(FormatStrFormatter("%g"))
     axes[0][0].legend(title="planner", frameon=False, loc="lower left")
     fig.tight_layout()
     fig.savefig(out_png, dpi=150, facecolor="white")
@@ -177,6 +189,8 @@ def _rule_of(planner: str) -> str:
     name, options = parse_spec(planner)
     if name.startswith("pibt"):
         return "PIBT (no rule needed)"
+    if name.endswith("_tuned"):  # scope=all: everyone replans together, so the rule is moot
+        return TUNED_LABEL
     return str(options.get("rule", "affected"))
 
 
@@ -186,7 +200,7 @@ def plot_replan_rules(csv_path: str | Path, out_png: str | Path) -> None:
     df["rule"] = df["planner"].map(_rule_of)
     df = df[df["disturbance"] != "none"]
     df["replans_per_step"] = df["pl_replans"] / df["n_steps"]
-    rules = [r for r in [*RULE_COLORS, "PIBT (no rule needed)"] if r in set(df["rule"])]
+    rules = [r for r in [*RULE_COLORS, "PIBT (no rule needed)"] if r in set(df["rule"])]  # noqa: E501
     disturbances = list(df["disturbance"].unique())
     panels = [
         ("throughput", "Throughput (tasks per step)", False),
@@ -211,8 +225,9 @@ def plot_replan_rules(csv_path: str | Path, out_png: str | Path) -> None:
         _setup(ax, "", ylabel, ylabel.split(" (")[0])
         if log:
             ax.set_yscale("log")
-    axes[0].legend(title="replan rule", frameon=False, fontsize=8)
-    fig.tight_layout()
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, title="replan rule", frameon=False, loc="lower center", ncol=6)
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
     fig.savefig(out_png, dpi=150, facecolor="white")
     plt.close(fig)
 
