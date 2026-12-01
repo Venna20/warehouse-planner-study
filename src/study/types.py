@@ -25,6 +25,7 @@ SERIES_WINDOW = 50
 STREAM_STARTS = 0
 STREAM_GOALS = 1
 STREAM_DISTURBANCE = 2
+STREAM_PLANNER = 3
 
 
 def step_cell(cell: Cell, move: Cell) -> Cell:

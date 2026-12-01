@@ -59,3 +59,42 @@ def test_config_errors(tmp_path):
     cfg.planners = ["nope"]
     with pytest.raises(KeyError):
         run_experiment(cfg, tmp_path, quiet=True)
+
+
+def _tiny_cfg(**changes):
+    cfg = load_config(SMOKE).quick()
+    cfg.n_steps, cfg.warmup_steps = 60, 10
+    cfg.densities, cfg.robot_counts = None, [6, 10]
+    cfg.planners = ["pibt_tuned", "prioritized:window=8"]
+    cfg.seeds = [0, 1]
+    for key, value in changes.items():
+        setattr(cfg, key, value)
+    return cfg
+
+
+def test_parallel_run_gives_the_same_rows_as_serial(tmp_path):
+    cfg = _tiny_cfg()
+    serial = pd.read_csv(run_experiment(cfg, tmp_path / "a", quiet=True, workers=1))
+    parallel = pd.read_csv(run_experiment(cfg, tmp_path / "b", quiet=True, workers=2))
+    timing = [c for c in serial.columns if "ms" in c or "wall" in c]
+    pd.testing.assert_frame_equal(serial.drop(columns=timing), parallel.drop(columns=timing))
+
+
+def test_disturbance_sweep_and_planner_stats_columns(tmp_path):
+    cfg = _tiny_cfg(disturbances=["none", "delay:p=0.1", "blocked:rate=0.3"])
+    df = pd.read_csv(run_experiment(cfg, tmp_path, quiet=True))
+    assert len(df) == 2 * 3 * 2 * 2  # sizes x disturbances x seeds x planners
+    assert set(df["disturbance"]) == {"none", "delay:p=0.1", "blocked:rate=0.3"}
+    assert {"pl_replans", "idle_fraction", "mean_task_time", "robots_starved"} <= set(df.columns)
+    assert (df["pl_replans"] > 0).all()
+
+
+def test_config_reads_disturbance_names(tmp_path):
+    path = tmp_path / "x.toml"
+    path.write_text(
+        'name = "x"\n[sweep]\nrobot_counts = [3]\nplanners = ["stay"]\n'
+        '[disturbance]\nnames = ["none", "delay:p=0.1"]\n'
+    )
+    assert load_config(path).disturbances == ["none", "delay:p=0.1"]
+    path.write_text('name = "x"\n[sweep]\nrobot_counts = [3]\nplanners = ["stay"]\n')
+    assert load_config(path).disturbances == ["none"]

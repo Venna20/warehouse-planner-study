@@ -6,6 +6,7 @@ Planners use it to ask "which neighbor is closer to my goal?" without searching 
 
 import weakref
 from collections import OrderedDict, deque
+from collections.abc import Iterable
 
 from study.grid import Grid
 from study.types import Cell
@@ -35,7 +36,7 @@ def bfs_distance_map(grid: Grid, goal: Cell, blocked: frozenset[Cell] = frozense
 class DistanceMapCache:
     """Remembers distance maps keyed on ``(goal, blocked)``; least recently used are dropped."""
 
-    def __init__(self, grid: Grid, max_size: int = 2048) -> None:
+    def __init__(self, grid: Grid, max_size: int = 8192) -> None:
         self.grid = grid
         self.max_size = max_size
         self._maps: OrderedDict[tuple[Cell, frozenset[Cell]], DistanceMap] = OrderedDict()
@@ -55,6 +56,11 @@ class DistanceMapCache:
         if len(self._maps) > self.max_size:
             self._maps.popitem(last=False)
         return found
+
+    def warm(self, goals: "Iterable[Cell]") -> None:
+        """Pre-compute maps for these goals (untimed preprocessing, like heuristic tables)."""
+        for goal in goals:
+            self.get(goal)
 
 
 _shared: "weakref.WeakKeyDictionary[Grid, DistanceMapCache]" = weakref.WeakKeyDictionary()

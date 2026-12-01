@@ -5,6 +5,7 @@
 """
 
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -33,6 +34,11 @@ class Metrics:
     throughput_series: list[float]  # tasks/step per window of SERIES_WINDOW steps (whole run)
     failed: bool
     failure_reasons: list[str]
+    # Extra diagnostics (None when the run did not supply per-robot detail):
+    idle_fraction: float | None = None  # share of robot-steps spent not moving (congestion)
+    mean_task_time: float | None = None  # steps a robot needs per task, after warm-up
+    tasks_per_robot_min: int | None = None  # the worst-served robot, after warm-up
+    robots_starved: int | None = None  # robots that completed no task after warm-up
 
     def to_row(self) -> dict[str, object]:
         """Flat dict for one CSV row (lists become text)."""
@@ -56,6 +62,9 @@ class Metrics:
                 f"planning ms:   mean {self.planning_ms_mean:.3f}, p95 {self.planning_ms_p95:.3f}, "
                 f"max {self.planning_ms_max:.3f}",
                 f"deadlock:      {deadlock}   stalled throughput: {self.stalled_throughput}",
+                f"idle share:    {self.idle_fraction}   mean task time: {self.mean_task_time}",
+                f"worst robot:   {self.tasks_per_robot_min} tasks   starved robots: "
+                f"{self.robots_starved}",
             ]
         )
 
@@ -69,9 +78,13 @@ class RunResult:
     final_positions: list[Cell]
     # (steps elapsed when the task finished, robot id), in order. Used by tests and analysis.
     completion_log: list[tuple[int, int]] = field(default_factory=list)
+    planner_stats: dict[str, float] = field(default_factory=dict)  # planner's own counters
     # Only filled when the simulator is run with record_history=True (needed for GIFs).
-    position_history: list[list[Cell]] | None = None  # frame 0 = start, then one per step
+    # Frame 0 = start, then one frame per step.
+    position_history: list[list[Cell]] | None = None
     goal_history: list[list[Cell]] | None = None
+    blocked_history: list[frozenset[Cell]] | None = None  # cells closed during that step
+    stalled_history: list[frozenset[int]] | None = None  # robots unable to move that step
 
 
 class MetricsAccumulator:
@@ -102,6 +115,11 @@ class MetricsAccumulator:
         self._idle_steps = 0  # consecutive steps with no movement and no task completed
         self._steps_since_task = 0
         self._stalled_throughput = False
+        self._moved_total = 0
+        self._per_robot_tasks = [0] * n_robots  # after warm-up
+        self._last_done = [0] * n_robots
+        self._task_times: list[int] = []  # steps between a robot's consecutive completions
+        self._has_robot_detail = False
 
     def record_step(
         self,
@@ -112,7 +130,16 @@ class MetricsAccumulator:
         report: CollisionReport,
         status: str = "ok",  # "ok" | "timeout" | "error"
         any_not_at_goal: bool = True,
+        completed_robots: Sequence[int] | None = None,
     ) -> None:
+        self._moved_total += moved
+        if completed_robots is not None:
+            self._has_robot_detail = True
+            for i in completed_robots:
+                if t >= self.warmup_steps:
+                    self._per_robot_tasks[i] += 1
+                    self._task_times.append(t + 1 - self._last_done[i])
+                self._last_done[i] = t + 1
         self.tasks_total += completed
         if t >= self.warmup_steps:
             self.tasks_after_warmup += completed
@@ -182,4 +209,15 @@ class MetricsAccumulator:
             throughput_series=series,
             failed=bool(reasons),
             failure_reasons=reasons,
+            **self._detail(),
         )
+
+    def _detail(self) -> dict[str, object]:
+        if not self._has_robot_detail:
+            return {}
+        return {
+            "idle_fraction": 1.0 - self._moved_total / (self.n_robots * self.n_steps),
+            "mean_task_time": float(np.mean(self._task_times)) if self._task_times else None,
+            "tasks_per_robot_min": min(self._per_robot_tasks),
+            "robots_starved": sum(1 for c in self._per_robot_tasks if c == 0),
+        }

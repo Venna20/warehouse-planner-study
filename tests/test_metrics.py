@@ -117,3 +117,31 @@ def test_to_row_and_summary():
     assert json.loads(row["throughput_series"]) == [round(v, 4) for v in m.throughput_series]
     assert row["failure_reasons"] == ""
     assert "throughput" in m.summary() and "ok" in m.summary()
+
+
+def test_extra_diagnostics_hand_built():
+    # 2 robots, 10 steps, warm-up 4. Robot 0 finishes at steps 5 and 8; robot 1 never.
+    acc = MetricsAccumulator(2, 10, 4, deadlock_window=50, stall_window=50)
+    for t in range(10):
+        done = [0] if t in (5, 8) else []
+        acc.record_step(t, len(done), 1, 1.0, CLEAN, completed_robots=done)
+    m = acc.finish()
+    assert m.idle_fraction == pytest.approx(0.5)  # 10 moves out of 2 robots x 10 steps
+    assert m.mean_task_time == pytest.approx((6 + 3) / 2)  # 0->6 steps, then 6->9 steps
+    assert m.tasks_per_robot_min == 0 and m.robots_starved == 1
+    assert "starved" in m.summary()
+
+
+def test_extra_diagnostics_absent_without_robot_detail():
+    acc = MetricsAccumulator(1, 10, 0, 50, 50)
+    feed(acc)
+    m = acc.finish()
+    assert m.idle_fraction is None and m.mean_task_time is None and m.robots_starved is None
+
+
+def test_extra_diagnostics_in_a_real_run():
+    sc = Scenario(open_map(8, 8), 6, seed=1, n_steps=150, warmup_steps=20)
+    m = Simulator(sc, get_planner("pibt")).run().metrics
+    assert 0 <= m.idle_fraction < 1 and m.mean_task_time > 0
+    assert m.robots_starved == 0 and m.tasks_per_robot_min >= 1
+    assert m.to_row()["idle_fraction"] == m.idle_fraction
