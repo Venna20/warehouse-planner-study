@@ -1,0 +1,32 @@
+# Tuning round 1: change ONE knob at a time around the defaults. Tuning seeds 0-4 only;
+# the final comparison uses different seeds (100+) so we do not fool ourselves.
+name = "m4_tune_round1"
+
+[map]
+type = "warehouse"
+width = 33
+height = 21
+
+[sweep]
+densities = [0.05, 0.15, 0.3]
+seeds = [0, 1, 2, 3, 4]
+planners = [
+  # prioritized: defaults, then one change each
+  "prioritized",
+  "prioritized:window=4", "prioritized:window=8", "prioritized:window=32",
+  "prioritized:priority=starved", "prioritized:priority=far",
+  "prioritized:priority=near", "prioritized:priority=random",
+  "prioritized:max_retries=0", "prioritized:max_retries=2", "prioritized:max_retries=10",
+  # PIBT: defaults, then one change each
+  "pibt",
+  "pibt:tiebreak=id", "pibt:tiebreak=distance", "pibt:ties=random",
+  "pibt:tiebreak=distance,ties=random",
+]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 1000
+
+[disturbance]
+name = "none"

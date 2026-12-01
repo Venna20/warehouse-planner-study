@@ -27,7 +27,7 @@ def comparable(result):
 
 
 def test_registry_lists_built_planners():
-    assert list_planners() == ["prioritized", "stay", "unsafe_shortest_path"]
+    assert list_planners() == ["pibt", "prioritized", "stay", "unsafe_shortest_path"]
 
 
 def test_deterministic():

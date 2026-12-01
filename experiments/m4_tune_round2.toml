@@ -1,0 +1,26 @@
+# Tuning round 2: fix the "parked forever" flaw with a finite `hold`, and re-check the window.
+name = "m4_tune_round2"
+
+[map]
+type = "warehouse"
+width = 33
+height = 21
+
+[sweep]
+densities = [0.05, 0.15, 0.3]
+seeds = [0, 1, 2, 3, 4]
+planners = [
+  "prioritized",
+  "prioritized:hold=1", "prioritized:hold=2", "prioritized:hold=4", "prioritized:hold=8",
+  "prioritized:hold=2,window=8", "prioritized:hold=2,window=32",
+  "prioritized:hold=4,window=32", "prioritized:hold=4,window=64",
+  "pibt",
+]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 1000
+
+[disturbance]
+name = "none"

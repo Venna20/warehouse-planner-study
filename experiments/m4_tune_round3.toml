@@ -1,0 +1,26 @@
+# Tuning round 3: graceful window shortening on failure (shorten=True is now the default); does it remove the collisions?
+name = "m4_tune_round3"
+
+[map]
+type = "warehouse"
+width = 33
+height = 21
+
+[sweep]
+densities = [0.05, 0.15, 0.3]
+seeds = [0, 1, 2, 3, 4]
+planners = [
+  "prioritized",
+  "prioritized:hold=1", "prioritized:hold=2", "prioritized:hold=4", "prioritized:hold=8",
+  "prioritized:hold=2,window=8", "prioritized:hold=2,window=32",
+  "prioritized:hold=4,window=32", "prioritized:hold=4,window=64",
+  "pibt",
+]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 1000
+
+[disturbance]
+name = "none"

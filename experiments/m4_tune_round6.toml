@@ -1,0 +1,32 @@
+# Tuning round 6: finalists, 10 tuning seeds (0-9). Final comparison will use seeds 100+.
+name = "m4_tune_round6"
+
+[map]
+type = "warehouse"
+width = 33
+height = 21
+
+[sweep]
+densities = [0.05, 0.15, 0.2, 0.3]
+seeds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+planners = [
+  "prioritized:scope=all,priority=starved",
+  "prioritized:scope=all,priority=starved,max_retries=15",
+  "prioritized:scope=all,priority=starved,max_retries=30",
+  "prioritized:scope=all,priority=starved,window=12",
+  "prioritized:scope=all,priority=starved,window=24",
+  "prioritized:scope=all,priority=id",
+  "pibt",
+  "pibt:tiebreak=distance",
+  "pibt:tiebreak=id",
+  "pibt:ties=random",
+  "pibt:tiebreak=distance,ties=random",
+]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 2000
+
+[disturbance]
+name = "none"
