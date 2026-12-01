@@ -1,0 +1,36 @@
+# Problem 2 (incremental design): the tuned planner replans EVERYONE whenever anyone needs a plan (scope=all), so rules
+# cannot matter there (see m7_replan_rules). Here robots replan only when their own path breaks (scope=stale), where
+# the rule decides who else replans. PIBT is a reference (it recomputes
+# every robot every step by design, shown for reference). 65x41 warehouse, 100 robots, 5 seeds.
+# Few workers on purpose: this study compares compute time.
+name = "m7_replan_rules_incremental"
+
+[map]
+type = "warehouse"
+width = 65
+height = 41
+
+[sweep]
+robot_counts = [100]
+seeds = [100, 101, 102, 103, 104]
+planners = [
+  "prioritized:priority=starved,max_retries=30,rule=local_wait",
+  "prioritized:priority=starved,max_retries=30,rule=affected",
+  "prioritized:priority=starved,max_retries=30,rule=all",
+  "prioritized:priority=starved,max_retries=30,rule=periodic,period=10",
+  "prioritized_tuned:rule=affected",
+  "pibt_tuned",
+]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 5000
+
+[disturbance]
+names = [
+  "none",
+  "delay:p=0.05", "delay:p=0.2",
+  "breakdown:rate=0.001,duration=0", "breakdown:rate=0.002,duration=30",
+  "blocked:rate=0.2,duration=60,max_blocked=20",
+]

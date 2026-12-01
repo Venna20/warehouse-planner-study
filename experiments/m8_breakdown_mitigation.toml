@@ -1,0 +1,27 @@
+# Problem 3, "optimise against it": breakdowns hurt most. pibt_robust treats long-stalled robots as
+# obstacles. Same scenarios and seeds as m6; checks it does no harm in other conditions.
+name = "m8_breakdown_mitigation"
+
+[map]
+type = "warehouse"
+width = 65
+height = 41
+
+[sweep]
+robot_counts = [100]
+seeds = [100, 101, 102, 103, 104]
+planners = ["pibt_tuned", "pibt_robust", "prioritized_tuned"]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 5000
+
+[disturbance]
+names = [
+  "none",
+  "breakdown:rate=0.0002,duration=0", "breakdown:rate=0.0005,duration=0",
+  "breakdown:rate=0.001,duration=0", "breakdown:rate=0.002,duration=0",
+  "breakdown:rate=0.002,duration=30",
+  "delay:p=0.2", "blocked:rate=0.2,duration=60,max_blocked=20",
+]

@@ -1,0 +1,22 @@
+# Fresh-seed confirmation of the breakdown mitigation (seeds 200-209, never used before).
+# Problem 3, "optimise against it": breakdowns hurt most. pibt_robust treats long-stalled robots as
+# obstacles. Same scenarios and seeds as m6; checks it does no harm in other conditions.
+name = "m8b_mitigation_fresh_seeds"
+
+[map]
+type = "warehouse"
+width = 65
+height = 41
+
+[sweep]
+robot_counts = [100]
+seeds = [200, 201, 202, 203, 204, 205, 206, 207, 208, 209]
+planners = ["pibt_tuned", "pibt_robust"]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 5000
+
+[disturbance]
+names = ["none", "breakdown:rate=0.0005,duration=0", "breakdown:rate=0.001,duration=0", "breakdown:rate=0.002,duration=0"]

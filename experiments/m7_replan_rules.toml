@@ -1,0 +1,33 @@
+# Problem 2: which replan rule is best when things go wrong? Prioritized planning only (PIBT recomputes
+# every robot every step by design, shown for reference). 65x41 warehouse, 100 robots, 5 seeds.
+# Few workers on purpose: this study compares compute time.
+name = "m7_replan_rules"
+
+[map]
+type = "warehouse"
+width = 65
+height = 41
+
+[sweep]
+robot_counts = [100]
+seeds = [100, 101, 102, 103, 104]
+planners = [
+  "prioritized_tuned:rule=local_wait",
+  "prioritized_tuned:rule=affected",
+  "prioritized_tuned:rule=all",
+  "prioritized_tuned:rule=periodic,period=10",
+  "pibt_tuned",
+]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 5000
+
+[disturbance]
+names = [
+  "none",
+  "delay:p=0.05", "delay:p=0.2",
+  "breakdown:rate=0.001,duration=0", "breakdown:rate=0.002,duration=30",
+  "blocked:rate=0.2,duration=60,max_blocked=20",
+]
