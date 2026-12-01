@@ -1,6 +1,6 @@
 # Project context
 
-**Status:** M1 (gray testbed) just created. Next: M2 prioritized-planning baseline.
+**Status:** M1 (gray testbed) done. M2 in progress: first draft of prioritized planning built; next is the density sweep and tuning, then PIBT (M3).
 
 ## 1. What and why
 

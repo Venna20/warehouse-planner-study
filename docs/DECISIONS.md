@@ -29,3 +29,13 @@ Add one entry per non-obvious decision: date, decision, alternatives considered,
 - **`Scenario.fixed_starts` (optional).** Not in the original spec. It lets tests build exact situations (a deadlock in a corridor, a single robot). Random seeded starts remain the default.
 - **Warehouse defaults.** For 33x21, `block_w=7, block_h=3, aisle_w=1` tile the interior exactly (4 x 5 shelf blocks), so there are no awkward double-width aisles.
 - **Distance-map cache** is per grid (weak reference), keyed on `(goal, blocked)`, with a size cap so 1,000 robots on a big map cannot eat all memory.
+
+## M2 prioritized planning, first draft (2026-11-30)
+
+- **Windowed, incremental prioritized planning.** Each robot stores a path of up to `window` (default 16) steps. A robot replans only when its path is used up, its goal changed, it was pushed off its path, or a cell ahead became blocked. Everyone else keeps their reservations. Alternative: replan every robot every step (simpler, but far more compute); alternative: plan the whole route to the goal (reservations get stale in a lifelong setting).
+- **Reservations.** A cell-at-time is reserved, and so is each move (to forbid swaps). After a path ends, the robot is assumed to stay put (`parked_from`). Following (moving into a cell someone leaves that step) is allowed, matching the collision checker.
+- **Priority order = lowest robot id first** (isolated in `_priority_order` so we can tune it later). Only robots that need a plan are ordered; robots keeping a plan are treated as higher priority.
+- **Priority bump on failure.** If a robot finds no path, it is moved to the front and the round is redone, up to `max_retries` (default 5). Still failing: it waits and `plan_failures` increases. Chosen because it is the standard cheap fix and keeps the first draft small.
+- **Measured first-draft behaviour** (warehouse 33x21, window 16): clean at about 2 percent density; occasional failures and some collisions at 5 to 10 percent; at about 20 percent throughput collapses with deadlocks. Expected weakness: prioritized planning is incomplete, and one test documents a case no priority order can solve.
+- **Not yet handled:** `obs.stalled` (M5). Obstacles (`obs.blocked`) are handled.
+- **Tuning knobs for the optimisation phase:** `window`, priority rule, `max_retries`.

@@ -1,0 +1,20 @@
+# First density sweep for the prioritized planner (M2 first draft) against the naive baseline.
+name = "m2_first_draft"
+
+[map]
+type = "warehouse"
+width = 33
+height = 21
+
+[sweep]
+densities = [0.02, 0.05, 0.1, 0.15, 0.2, 0.3]
+planners = ["unsafe_shortest_path", "prioritized"]
+seeds = [0, 1, 2, 3, 4]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 200
+
+[disturbance]
+name = "none"
