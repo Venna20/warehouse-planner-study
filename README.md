@@ -2,15 +2,15 @@
 
 ![CI](https://github.com/Venna20/warehouse-planner-study/actions/workflows/ci.yml/badge.svg)
 
-**A simulation study of how to move a fleet of 10 to 1,000 warehouse robots safely and efficiently, and what breaks when the fleet grows or things go wrong.** It is a portfolio project: a trustworthy test bench, two planners built and tuned from scratch, four kinds of disturbance, replanning strategies, and a written recommendation backed by measurements.
+**A simulation study of how to move a fleet of 10 to 1,000 warehouse robots safely and efficiently, and what breaks when the fleet grows or things go wrong.** 
 
 ![Three planners on the same scenario: naive, default prioritized planning, and tuned PIBT](docs/figures/gif1_naive_vs_default_vs_tuned.gif)
 
 *The same 27 robots and the same errands, three planners. Dark blocks are shelves, coloured dots are robots, and each "x" is that robot's goal. Left: robots ignore each other and jam. Middle: untuned prioritized planning. Right: tuned PIBT.*
 
-## The result in one minute
+## The result
 
-- **Use PIBT as the default planner** (with a small fix for broken robots). It handled **1,000 robots with no collisions or deadlocks** at about 15 ms per step, even in plain Python.
+- **Use PIBT as the default planner** (with a small fix for broken robots). It handled **1,000 robots with no collisions or deadlocks** at about 15 ms per step.
 - **Tuned prioritized planning wins in the middle range.** At 5% to 20% of floor cells occupied it completes **8% to 15% more tasks** than PIBT (it won in 20 of 20 test seeds), but it needs 20 to 100 times the compute. At 40% to 50% density it collides in every run, and PIBT wins.
 - **Replanning:** for prioritized planning, replan *everyone together*. The cheaper "only replan whoever's path broke" design used 12 times fewer replans but failed every run.
 - **What disturbs a planner most:** robots that break down and stay stopped, then crowding at a few stations, then random delays, then closed cells. A simple change to PIBT (go around robots that have been stuck for 5 steps) raised the throughput it kept under heavy breakdowns from **15% to 56%**.
