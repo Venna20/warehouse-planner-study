@@ -30,6 +30,7 @@ def register(name: str) -> Callable[[type[T]], type[T]]:
 ALIASES: dict[str, str] = {
     "prioritized_tuned": "prioritized:scope=all,priority=starved,max_retries=30",
     "pibt_tuned": "pibt:tiebreak=distance",
+    "pibt_robust": "pibt:tiebreak=distance,stall_memory=5",  # detours around long-broken robots
 }
 
 

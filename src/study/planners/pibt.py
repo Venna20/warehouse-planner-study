@@ -26,6 +26,10 @@ What we changed from the paper (and why)
 - The unique tie-breakers (epsilon) are a seeded random permutation by default (the paper
   leaves the base choice open). Knob ``tiebreak``: ``random`` | ``id`` | ``distance`` (robots
   farthest from their first goal get the highest epsilon, as in the paper's PIBT+).
+- Knob ``stall_memory`` (default off): a robot that has been unable to move for this many steps in
+  a row is treated as an obstacle in the distance maps, so robots route AROUND a broken-down
+  robot instead of waiting behind it forever. Plain PIBT's greedy rule never takes a detour,
+  because staying put looks closer to the goal than any detour.
 - Knob ``ties``: among equally good cells the paper prefers cells with nobody in them
   (``empty_first``); ``random`` picks randomly instead.
 - ``obs.blocked`` cells are never entered; ``obs.stalled`` robots are fixed in place first.
@@ -60,6 +64,7 @@ class _StepState:
     """Scratch space for deciding one time step."""
 
     obs: Observation
+    blocked: frozenset[Cell]  # closed cells plus (optionally) cells of long-stalled robots
     occupant: dict[Cell, int]  # cell -> robot standing there now
     next_cell: list[Cell | None]  # decided next cell per robot (None = not decided yet)
     taken: dict[Cell, int]  # cell -> robot that will be there next step
@@ -71,11 +76,16 @@ TIES = ("empty_first", "random")
 
 @register("pibt")
 class PIBTPlanner:
-    def __init__(self, tiebreak: str = "random", ties: str = "empty_first") -> None:
+    def __init__(
+        self, tiebreak: str = "random", ties: str = "empty_first", stall_memory: int | None = None
+    ) -> None:
         if tiebreak not in TIEBREAKS or ties not in TIES:
             raise ValueError(f"tiebreak must be in {TIEBREAKS}; ties must be in {TIES}")
+        if stall_memory is not None and stall_memory < 1:
+            raise ValueError("stall_memory must be at least 1 (or None)")
         self.tiebreak = tiebreak
         self.ties = ties
+        self.stall_memory = stall_memory
         self.priority: list[float] = []
         self._decisions = 0
         self._max_chain = 0
@@ -97,6 +107,7 @@ class PIBTPlanner:
         self._epsilon_ready = self.tiebreak != "distance"  # "distance" needs the first goals
         self.priority = list(self._epsilon)
         self._last_goal: list[Cell | None] = [None] * n
+        self._stall_streak = [0] * n  # consecutive steps each robot has been unable to move
         self._decisions = 0
         self._max_chain = 0
         self._depth = 0
@@ -125,6 +136,7 @@ class PIBTPlanner:
         self._update_priorities(obs)
         st = _StepState(
             obs=obs,
+            blocked=self._effective_blocked(obs),
             occupant={p: i for i, p in enumerate(obs.positions)},
             next_cell=[None] * n,
             taken={},
@@ -137,6 +149,17 @@ class PIBTPlanner:
             if st.next_cell[i] is None:
                 self._plan_robot(i, None, st)
         return [c if c is not None else obs.positions[i] for i, c in enumerate(st.next_cell)]
+
+    def _effective_blocked(self, obs: Observation) -> frozenset[Cell]:
+        """Closed cells, plus the cells of robots stalled for ``stall_memory`` steps in a row."""
+        if self.stall_memory is None:
+            return obs.blocked
+        for i in range(len(obs.positions)):
+            self._stall_streak[i] = self._stall_streak[i] + 1 if i in obs.stalled else 0
+        stuck = {
+            obs.positions[i] for i, k in enumerate(self._stall_streak) if k >= self.stall_memory
+        }
+        return obs.blocked | stuck if stuck else obs.blocked
 
     def _update_priorities(self, obs: Observation) -> None:
         for i, goal in enumerate(obs.goals):
@@ -158,8 +181,8 @@ class PIBTPlanner:
     def _try_cells(self, i: int, asker: int | None, st: _StepState) -> bool:
         obs = st.obs
         here = obs.positions[i]
-        dist = self._cache.get(obs.goals[i], obs.blocked)
-        candidates = [here, *(n for n in self.grid.neighbors(here) if n not in obs.blocked)]
+        dist = self._cache.get(obs.goals[i], st.blocked)
+        candidates = [here, *(n for n in self.grid.neighbors(here) if n not in st.blocked)]
         # Closest to the goal first; among equals, prefer cells with nobody in them.
         if self.ties == "random":
             candidates.sort(key=lambda c: (dist.get(c, _FAR), self._rng.random()))

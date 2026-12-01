@@ -164,7 +164,7 @@ def test_tuned_aliases_expand_and_accept_overrides():
     assert get_planner("prioritized_tuned:budget_ms=500").budget_ms == 500
     assert get_planner("prioritized_tuned:max_retries=1").max_retries == 1
     assert get_planner("pibt_tuned").tiebreak == "distance"
-    assert set(list_aliases()) == {"prioritized_tuned", "pibt_tuned"}
+    assert set(list_aliases()) == {"prioritized_tuned", "pibt_tuned", "pibt_robust"}
     with pytest.raises(KeyError):
         get_planner("unknown_tuned")
 

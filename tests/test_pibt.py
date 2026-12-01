@@ -137,3 +137,41 @@ def test_deep_request_chain_does_not_overflow_the_stack():
     sc = Scenario(grid, n, seed=0, n_steps=2, fixed_starts=starts)
     result = Simulator(sc, PIBTPlanner()).run()
     assert result.metrics.planner_errors == 0
+
+
+def test_stall_memory_routes_around_a_long_broken_robot():
+    """Plain PIBT waits behind a broken robot forever (staying looks closer than a detour).
+    With stall_memory the broken robot becomes an obstacle in the distance maps."""
+    grid = Grid.from_ascii(["....."] * 3)
+    starts, goals = [(2, 1), (0, 1)], [(2, 1), (4, 1)]  # robot 0 is broken down at (2, 1)
+
+    def run(planner):
+        planner.reset(grid, starts, 0)
+        pos = list(starts)
+        for t in range(25):
+            obs = Observation(t, grid, list(pos), list(goals), stalled=frozenset({0}))
+            proposed = planner.step(obs)
+            proposed[0] = pos[0]
+            pos, report = resolve_moves(pos, proposed, grid)
+            assert report.collisions == 0
+        return pos[1]
+
+    assert run(PIBTPlanner()) != (4, 1)  # stuck behind it
+    assert run(PIBTPlanner(stall_memory=3)) == (4, 1)  # went around
+
+
+def test_stall_memory_ignores_short_delays_and_validates():
+    from study.planners import get_planner
+
+    planner = get_planner("pibt_robust")
+    assert planner.stall_memory == 5 and planner.tiebreak == "distance"
+    planner.reset(WAREHOUSE, [(1, 0), (2, 0)], 0)
+    for t in range(4):  # stalled only 4 steps in a row: not yet an obstacle
+        obs = Observation(t, WAREHOUSE, [(1, 0), (2, 0)], [(9, 0), (9, 0)], stalled=frozenset({0}))
+        assert planner._effective_blocked(obs) == frozenset()
+    obs = Observation(4, WAREHOUSE, [(1, 0), (2, 0)], [(9, 0), (9, 0)], stalled=frozenset({0}))
+    assert planner._effective_blocked(obs) == frozenset({(1, 0)})
+    obs = Observation(5, WAREHOUSE, [(1, 0), (2, 0)], [(9, 0), (9, 0)])  # recovered
+    assert planner._effective_blocked(obs) == frozenset()
+    with pytest.raises(ValueError):
+        PIBTPlanner(stall_memory=0)
