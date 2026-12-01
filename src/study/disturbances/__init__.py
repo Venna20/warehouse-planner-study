@@ -10,6 +10,7 @@ import numpy as np
 
 from study.interfaces import Disturbance, Effects
 from study.scenario import Scenario
+from study.specs import parse_spec
 from study.types import Cell
 
 T = TypeVar("T")
@@ -26,10 +27,12 @@ def register_disturbance(name: str) -> Callable[[type[T]], type[T]]:
     return decorator
 
 
-def get_disturbance(name: str, **kwargs: Any) -> Disturbance:
+def get_disturbance(spec: str, **kwargs: Any) -> Disturbance:
+    """A fresh disturbance. ``spec`` may carry options: ``"delay:p=0.05"``."""
+    name, options = parse_spec(spec)
     if name not in _REGISTRY:
         raise KeyError(f"unknown disturbance {name!r}; available: {list_disturbances()}")
-    return _REGISTRY[name](**kwargs)
+    return _REGISTRY[name](**{**options, **kwargs})
 
 
 def list_disturbances() -> list[str]:
@@ -45,3 +48,6 @@ class NoDisturbance:
 
     def effects(self, t: int, positions: Sequence[Cell], rng: np.random.Generator) -> Effects:
         return Effects()
+
+
+from study.disturbances import models  # noqa: E402, F401  (importing registers them)
