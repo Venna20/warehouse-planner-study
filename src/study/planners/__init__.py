@@ -36,4 +36,4 @@ def list_planners() -> list[str]:
     return sorted(_REGISTRY)
 
 
-from study.planners import sanity  # noqa: E402, F401  (importing registers the sanity planners)
+from study.planners import prioritized, sanity  # noqa: E402, F401  (importing registers them)

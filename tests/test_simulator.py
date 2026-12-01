@@ -26,8 +26,8 @@ def comparable(result):
     return row, result.final_positions, result.completion_log
 
 
-def test_registry_has_sanity_planners_only():
-    assert list_planners() == ["stay", "unsafe_shortest_path"]
+def test_registry_lists_built_planners():
+    assert list_planners() == ["prioritized", "stay", "unsafe_shortest_path"]
 
 
 def test_deterministic():
