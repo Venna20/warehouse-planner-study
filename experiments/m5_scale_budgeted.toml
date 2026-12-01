@@ -1,0 +1,21 @@
+# Fleet-size scaling on a large warehouse (129x81, 3729 free cells): 10 to 1,000 robots.
+# Prioritized gets a 1 s "anytime" budget per step (what a real-time system would allow).
+name = "m5_scale_budgeted"
+
+[map]
+type = "warehouse"
+width = 129
+height = 81
+
+[sweep]
+robot_counts = [10, 50, 100, 250, 500, 750, 1000]
+seeds = [100, 101, 102]
+planners = ["pibt_tuned", "prioritized_tuned:budget_ms=1000"]
+
+[run]
+n_steps = 150
+warmup_steps = 30
+planner_time_limit_ms = 4000
+
+[disturbance]
+name = "none"

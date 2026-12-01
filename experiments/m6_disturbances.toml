@@ -1,0 +1,30 @@
+# Problem 3: how much does each disturbance hurt, and which hurts most per unit of "badness"?
+# 65x41 warehouse (985 free cells), 100 robots (10 percent density), 5 seeds.
+# The first number in each spec is the intensity (plots read it).
+name = "m6_disturbances"
+
+[map]
+type = "warehouse"
+width = 65
+height = 41
+
+[sweep]
+robot_counts = [100]
+seeds = [100, 101, 102, 103, 104]
+planners = ["pibt_tuned", "prioritized_tuned"]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 5000
+
+[disturbance]
+names = [
+  "none",
+  "delay:p=0.02", "delay:p=0.05", "delay:p=0.1", "delay:p=0.2",
+  "breakdown:rate=0.0002,duration=0", "breakdown:rate=0.0005,duration=0",
+  "breakdown:rate=0.001,duration=0", "breakdown:rate=0.002,duration=0",
+  "blocked:rate=0.05,duration=60,max_blocked=20", "blocked:rate=0.1,duration=60,max_blocked=20",
+  "blocked:rate=0.2,duration=60,max_blocked=20", "blocked:rate=0.5,duration=60,max_blocked=20",
+  "hotspot:q=0.25", "hotspot:q=0.5", "hotspot:q=0.75", "hotspot:q=0.9",
+]

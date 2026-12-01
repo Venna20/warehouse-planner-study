@@ -1,0 +1,19 @@
+# Same large warehouse, but prioritized has NO time budget: how does its compute cost grow?
+name = "m5_scale_unbudgeted"
+
+[map]
+type = "warehouse"
+width = 129
+height = 81
+
+[sweep]
+robot_counts = [10, 50, 100, 250, 500]
+seeds = [100, 101, 102]
+planners = ["prioritized_tuned"]
+
+[run]
+n_steps = 100
+warmup_steps = 20
+
+[disturbance]
+name = "none"

@@ -1,0 +1,20 @@
+# FINAL density comparison. Held-out seeds 100-119 (tuning used seeds 0-9).
+name = "m5_final_density"
+
+[map]
+type = "warehouse"
+width = 33
+height = 21
+
+[sweep]
+densities = [0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5]
+seeds = [100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119]
+planners = ["unsafe_shortest_path", "prioritized", "prioritized_tuned", "pibt", "pibt_tuned"]
+
+[run]
+n_steps = 300
+warmup_steps = 50
+planner_time_limit_ms = 5000
+
+[disturbance]
+name = "none"
